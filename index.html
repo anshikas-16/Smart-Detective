@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Detective: Find the Liar</title>
+    <style>
+        /* CSS Variables for Dark Theme */
+        :root {
+            --bg-color: #121212;
+            --card-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --accent-color: #00adb5;
+            --error-color: #ff4d4d;
+            --success-color: #4caf50;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Game Container */
+        .game-container {
+            background-color: var(--card-bg);
+            width: 100%;
+            max-width: 600px;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border: 1px solid #333;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--accent-color);
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .score-board {
+            text-align: right;
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            color: var(--accent-color);
+        }
+
+        .crime-box {
+            background: #252525;
+            padding: 15px;
+            border-left: 4px solid var(--accent-color);
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+
+        .suspects-list {
+            margin-bottom: 25px;
+        }
+
+        .suspect-item {
+            background: #2a2a2a;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            border: 1px solid #444;
+        }
+
+        .suspect-name {
+            font-weight: bold;
+            color: var(--accent-color);
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        /* Input Styles */
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        input[type="text"] {
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            background: #252525;
+            color: white;
+            font-size: 1rem;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            font-size: 1rem;
+        }
+
+        .submit-btn {
+            background-color: var(--accent-color);
+            color: white;
+        }
+
+        .submit-btn:hover {
+            background-color: #008c95;
+        }
+
+        .next-btn {
+            background-color: #444;
+            color: white;
+        }
+
+        .next-btn:hover {
+            background-color: #555;
+        }
+
+        /* Result Message */
+        #result-msg {
+            margin-top: 20px;
+            text-align: center;
+            font-weight: bold;
+            min-height: 24px;
+        }
+
+        .success { color: var(--success-color); }
+        .error { color: var(--error-color); }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            .game-container { padding: 20px; }
+            h1 { font-size: 1.5rem; }
+            .btn-group { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <h1>AI Detective: Find the Liar</h1>
+        <div class="score-board">Score: <span id="score">0</span></div>
+        
+        <div id="crime-section">
+            <h3>Crime Ki Jankari (Crime Scene):</h3>
+            <div class="crime-box" id="crime-desc">Loading case...</div>
+            
+            <h3>Suspects Ke Bayaan (Statements):</h3>
+            <div class="suspects-list" id="suspects-list">
+                </div>
+        </div>
+
+        <div class="input-group">
+            <input type="text" id="answer-input" placeholder="Jhoot bolne wale ka naam likho...">
+            <div class="btn-group">
+                <button class="submit-btn" onclick="checkAnswer()">Submit Karo</button>
+                <button class="next-btn" onclick="startNewCase()">Agla Case</button>
+            </div>
+        </div>
+
+        <div id="result-msg"></div>
+    </div>
+
+    <script>
+        // Game Cases Data
+        const cases = [
+            {
+                description: "Museum se ek keemti heera chori ho gaya hai. Guards ne 3 suspects ko roka.",
+                suspects: [
+                    { name: "Rahul", statement: "Main canteen mein chai pee raha tha jab light gayi." },
+                    { name: "Sameer", statement: "Main washroom mein tha, maine kuch nahi dekha." },
+                    { name: "Amit", statement: "Main security room mein monitor check kar raha tha." }
+                ],
+                liar: "Amit",
+                hint: "CCTV footage dikhati hai ki security room mein koi nahi tha us waqt."
+            },
+            {
+                description: "Ek restaurant mein zeher mila khana parosa gaya. Teen chefs par shaq hai.",
+                suspects: [
+                    { name: "Vicky", statement: "Main sabzi kaat raha tha, mera dhyan nahi gaya." },
+                    { name: "Sneha", statement: "Maine soup banaya tha, par maine namak nahi dala." },
+                    { name: "Karan", statement: "Maine khana check kiya tha, sab kuch thik tha." }
+                ],
+                liar: "Karan",
+                hint: "Agar Karan ne check kiya hota, toh zeher pehle hi pakda jata."
+            },
+            {
+                description: "Office ka laptop gayab hai. 3 employees se pooch-taach hui.",
+                suspects: [
+                    { name: "Priya", statement: "Main meeting mein thi, mere paas witnesses hain." },
+                    { name: "Arjun", statement: "Mera card kaam nahi kar raha tha, main cabin ke bahar tha." },
+                    { name: "Rohan", statement: "Main IT room mein software update kar raha tha." }
+                ],
+                liar: "Rohan",
+                hint: "IT room us din maintenance ki wajah se band tha."
+            },
+            {
+                description: "Barish ke mausam mein ek ghar mein chori hui. Sab log ghar ke andar the.",
+                suspects: [
+                    { name: "Suresh", statement: "Main bahar garden mein walk kar raha tha." },
+                    { name: "Meena", statement: "Main kitchen mein khana bana rahi thi." },
+                    { name: "Deepak", statement: "Main apne kamre mein so raha tha." }
+                ],
+                liar: "Suresh",
+                hint: "Tez barish mein koi garden mein walk kaise kar sakta hai bina bheege?"
+            },
+            {
+                description: "Ek party mein cake chori ho gaya. Teen doston par shaq hai.",
+                suspects: [
+                    { name: "Bunty", statement: "Maine cake ko haath bhi nahi lagaya." },
+                    { name: "Chintu", statement: "Main music system theek kar raha tha." },
+                    { name: "Tinku", statement: "Maine dekha Bunty kitchen se bahar aa raha tha." }
+                ],
+                liar: "Bunty",
+                hint: "Bunty ke shirt par chocolate ke daag lage hain."
+            }
+        ];
+
+        let score = 0;
+        let currentCase = null;
+        let canSubmit = true;
+
+        // Initialize Game
+        function startNewCase() {
+            canSubmit = true;
+            document.getElementById('result-msg').innerHTML = "";
+            document.getElementById('answer-input').value = "";
+            document.getElementById('answer-input').disabled = false;
+
+            // Pick random case
+            const randomIndex = Math.floor(Math.random() * cases.length);
+            currentCase = cases[randomIndex];
+
+            // Render Crime and Suspects
+            document.getElementById('crime-desc').innerText = currentCase.description;
+            
+            const suspectsContainer = document.getElementById('suspects-list');
+            suspectsContainer.innerHTML = "";
+            
+            currentCase.suspects.forEach(s => {
+                const div = document.createElement('div');
+                div.className = 'suspect-item';
+                div.innerHTML = `<span class="suspect-name">${s.name}:</span> "${s.statement}"`;
+                suspectsContainer.appendChild(div);
+            });
+        }
+
+        // Logic to check answer
+        function checkAnswer() {
+            if (!canSubmit) return;
+
+            const input = document.getElementById('answer-input').value.trim();
+            const resultDiv = document.getElementById('result-msg');
+
+            if (input === "") {
+                alert("Kripya kisi suspect ka naam likho!");
+                return;
+            }
+
+            if (input.toLowerCase() === currentCase.liar.toLowerCase()) {
+                score += 10;
+                resultDiv.innerHTML = `<span class="success">Correct! Aapne liar ko pakad liya. Liar ${currentCase.liar} hi tha.</span>`;
+            } else {
+                score -= 5;
+                resultDiv.innerHTML = `<span class="error">Wrong! Asli liar ${currentCase.liar} tha. ${currentCase.hint}</span>`;
+            }
+
+            updateScoreDisplay();
+            canSubmit = false;
+            document.getElementById('answer-input').disabled = true;
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById('score').innerText = score;
+        }
+
+        // Run on load
+        window.onload = startNewCase;
+    </script>
+</body>
+</html>
